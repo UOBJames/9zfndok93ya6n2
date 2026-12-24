@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><title>🎄</title>
+<style>html,body{margin:0;height:100%;background:#05050f;color:#cfc8de;font:15px/1.8 -apple-system,system-ui,sans-serif}#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;letter-spacing:.06em}#m small{color:#8f87a6;font-size:12px}video{position:fixed;inset:0;width:100%;height:100%;background:#000;object-fit:contain}</style></head><body><div id="m">正在拆礼物…</div>
+<script>
+async function unwrap(file){const h=location.hash.match(/k=([A-Za-z0-9_-]+)/);if(!h)throw new Error("链接不完整，请用完整的链接打开");
+const raw=Uint8Array.from(atob(h[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
+const r=await fetch(file);if(!r.ok)throw new Error("下载失败 "+r.status);
+const buf=new Uint8Array(await r.arrayBuffer());
+return crypto.subtle.decrypt({name:"AES-GCM",iv:buf.slice(0,12)},key,buf.slice(12));}
+function fail(e){document.getElementById("m").innerHTML="打不开："+(e&&e.message||e)+"<br><small>把这个画面截图发给 James</small>";}
+</script><script>unwrap("page.bin").then(pt=>{const html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();}).catch(fail);</script></body></html>
