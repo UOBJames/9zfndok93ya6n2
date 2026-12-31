@@ -758,7 +758,7 @@ FPVFireworksApp.prototype._initCard = function () {
     $('txtBtn').textContent = b.classList.contains('on') ? '收起文字' : '文字版';
     if (b.classList.contains('on')) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  $('back').addEventListener('click', () => $('card').classList.remove('on'));
+  $('back').addEventListener('click', () => { $('card').classList.remove('on'); this._cardMusic(false); });
   $('btn-card').addEventListener('click', () => this._openCard(false));
   $('send').addEventListener('click', async () => {
     const t = $('reply').value.trim();
@@ -789,7 +789,39 @@ FPVFireworksApp.prototype._openCard = function (auto) {
   this._cardShown = true;
   $('btn-card').classList.remove('hidden');
   $('card').classList.add('on');
+  this._cardMusic(true);
   if (auto) this._showStatus('烟火还在放 · 看完贺卡点「回到烟花」');
+};
+
+// 贺卡环节：BGM 淡出停掉，换成轻音乐（p.bin 里的 song，走同一个 AudioContext，iOS 上不需要再点一次）；回到烟花时反过来，并从头重放
+FPVFireworksApp.prototype._cardMusic = async function (on) {
+  const P = window.__PRIV || {};
+  const m = this.music;
+  const c = m.ctx;
+  if (on) {
+    if (this._softOn) return;
+    this._softOn = true;
+    if (m.musicGain && c) { m.musicGain.gain.cancelScheduledValues(c.currentTime); m.musicGain.gain.setTargetAtTime(0, c.currentTime, 0.6); }
+    clearTimeout(this._bgmPauseT);
+    this._bgmPauseT = setTimeout(() => { try { if (this._softOn) m.audioEl.pause(); } catch (_) {} }, 2400);
+    if (!P.files || !P.files.song || !c) return;
+    try {
+      if (!this._softBuf) this._softBuf = await c.decodeAudioData(await (await fetch(P.files.song)).arrayBuffer());
+      if (!this._softOn) return;
+      const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.42, c.currentTime + 2.5);
+      const src = c.createBufferSource(); src.buffer = this._softBuf; src.loop = true; src.connect(g); g.connect(c.destination); src.start(c.currentTime + 1.2);
+      this._soft = { src, g };
+    } catch (e) { console.warn('soft music failed', e); }
+  } else {
+    if (!this._softOn) return;
+    this._softOn = false;
+    clearTimeout(this._bgmPauseT);
+    if (this._soft && c) { const { src, g } = this._soft; this._soft = null; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.4); setTimeout(() => { try { src.stop(); } catch (_) {} }, 1800); }
+    if (m.musicGain && c) { m.musicGain.gain.cancelScheduledValues(c.currentTime); m.musicGain.gain.setTargetAtTime(m.muted ? 0 : 0.94, c.currentTime + 0.8, 0.5); }
+    if (m.audioEl.paused) {
+      try { m.seek(0); await m.audioEl.play(); m.isPlaying = true; this.director.jumpTo(0); this.montage.reset(); this._forceReflect = true; } catch (_) { m.isPlaying = false; this.el.musicPrompt.classList.remove('hidden'); }
+    }
+  }
 };
 
 window.addEventListener('DOMContentLoaded', async () => {
