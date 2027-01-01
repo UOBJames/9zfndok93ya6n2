@@ -935,3 +935,18 @@ body.pure-mode.pure-pip-on #gesture-pip.active {
 #zoom .x{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;border:none;font-size:20px;z-index:51;cursor:pointer}
 @media (max-width:640px){#card .paper{padding:22px 18px;border-radius:18px}#card .body{font-size:14.5px;line-height:1.8}#card h3{font-size:19px}}
 body.pure-mode #card{display:flex}
+
+/* ===== Ceci 定制：倒计时门 ===== */
+#gate{position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 70%,#0b0a1c 0%,#020308 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;transition:opacity 1.5s;touch-action:auto}
+#gate.off{opacity:0;pointer-events:none}
+#gate .g-title{font-family:var(--serif);color:var(--gold);letter-spacing:.34em;font-size:clamp(16px,2.4vw,24px);font-weight:300}
+#gate .g-title span{opacity:.5;margin:0 .2em}
+#gate .g-num{font-family:var(--mono);font-size:clamp(40px,9vw,92px);letter-spacing:.06em;color:#fff6e4;font-weight:300;text-shadow:0 0 40px rgba(255,224,163,.35);transition:font-size .4s}
+#gate.final .g-num{font-size:clamp(120px,32vw,300px);color:var(--gold);text-shadow:0 0 60px rgba(255,224,163,.55)}
+#gate.zero .g-num{font-size:clamp(90px,22vw,220px);letter-spacing:.14em;color:var(--gold)}
+#gate .g-sub{font-family:var(--mono);font-size:12px;letter-spacing:.2em;color:rgba(255,232,188,.6);min-height:16px}
+#gate .g-hint{font-size:13px;letter-spacing:.2em;color:rgba(255,250,240,.55);margin-top:18px}
+#gate.armed .g-hint{color:rgba(255,224,163,.85)}
+#gate .g-go{display:none;margin-top:14px;border:1px solid rgba(255,224,163,.6);background:rgba(255,224,163,.1);color:var(--gold);border-radius:999px;padding:12px 30px;font-size:15px;letter-spacing:.3em;cursor:pointer;font-family:var(--serif)}
+#gate .g-go.on{display:inline-block;animation:gpulse 1.6s ease-in-out infinite}
+@keyframes gpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,224,163,.0)}50%{box-shadow:0 0 30px 4px rgba(255,224,163,.25)}}

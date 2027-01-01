@@ -59,8 +59,9 @@ class FPVFireworksApp {
     this._exposeDebug();
     this._initCard();
 
+    this._entered = false;
+    this._warmFrames = 0;
     this.director.seedOpeningVolley();
-    this._tryStartMusic(false);
 
     this._clock = new THREE.Clock();
     this._animate();
@@ -552,6 +553,8 @@ class FPVFireworksApp {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
+    // Ceci 定制：倒计时门还没开时只预热 90 帧（编译着色器、解码图片），之后空转省电
+    if (!this._entered && this._warmFrames++ > 90) { this._clock.getDelta(); return; }
     const realDelta = this._clock.getDelta();
     const rawDt = Math.min(0.05, realDelta);
     const rocketDt = Math.min(0.25, realDelta);
@@ -670,7 +673,7 @@ class FPVFireworksApp {
     const audioTime = !isFree ? this.music.getCurrentTime() : null;
     this.director.update(this.elapsed, rawDt, 1.0, turbo, userParticleSlowMo, audioTime, false);
     // Ceci 定制：第一遍 30 秒放完（loopTime 回卷）→ 出贺卡
-    if (!this._cardShown && this.elapsed > 3 && this.director.prevLoopTime > LOOP_DURATION - 2.5 && this.director.loopTime < 2.5) this._openCard(true);
+    if (!this._cardShown && this._entered && this.elapsed > 3 && this.director.prevLoopTime > LOOP_DURATION - 2.5 && this.director.loopTime < 2.5) this._openCard(true);
 
     const isParticleSlowMo = this.director.inVocalSlowMo || userParticleSlowMo;
     document.body.classList.toggle('slowmo-glow', isParticleSlowMo && !this.montage.active);
@@ -775,8 +778,65 @@ FPVFireworksApp.prototype._initCard = function () {
   // 阻止卡片内的操作触发舞台的点击/拖动
   for (const id of ['card', 'zoom']) for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'touchstart', 'touchmove', 'wheel']) $(id).addEventListener(ev, (e) => e.stopPropagation());
   $('card').addEventListener('keydown', (e) => e.stopPropagation());
-  if (P.hook) { try { fetch(P.hook, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ subject: '🎆 她打开了跨年烟火（穿越版）', text: `${new Date().toLocaleString('zh-CN', { timeZone: 'America/New_York' })}（纽约时间）\n${navigator.userAgent}\n${screen.width}x${screen.height}` }) }).catch(() => {}); } catch (_) {} }
+  if (P.hook) { try { const left = window.__GATE_TARGET - Date.now(); fetch(P.hook, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ subject: '👀 她打开了跨年倒计时页', text: `${new Date().toLocaleString('zh-CN', { timeZone: 'America/New_York' })}（纽约时间）· ${left > 0 ? '距洛杉矶跨年还有 ' + Math.round(left / 60000) + ' 分钟' : '已过零点，可直接进入'}\n${navigator.userAgent}\n${screen.width}x${screen.height}` }) }).catch(() => {}); } catch (_) {} }
 };
+
+// ============================================================================
+// Ceci 定制：倒计时门（洛杉矶 2027-01-01 00:00 = UTC 08:00）；?at=ISO 时间 可改目标（测试用）
+// 到点前进不去；她点过屏幕后到点自动开始（点击让浏览器允许自动放音乐），没点过就出「开始」按钮
+// ============================================================================
+function setupGate(app) {
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  let TARGET = Date.UTC(2027, 0, 1, 8, 0, 0);
+  if (q.get('at')) { const t = Date.parse(q.get('at')); if (!isNaN(t)) TARGET = t; }
+  window.__GATE_TARGET = TARGET;
+  let armed = false, done = false;
+  const pad = (v) => String(v).padStart(2, '0');
+  const fmt = (ms) => { const s = Math.floor(ms / 1000); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (d ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(x); };
+  const laNow = () => new Date().toLocaleTimeString('zh-CN', { timeZone: 'America/Los_Angeles', hour12: false });
+  const go = () => { if (done) return; done = true; app._enter(); };
+  const arm = () => {
+    if (armed || done) return; armed = true; $('gate').classList.add('armed'); $('gateHint').textContent = '✓ 准备好了 · 到点自动开始';
+    // 借这次点击把音频“解锁”（iOS 需要在手势里 play 过一次）：静音放一下立刻停
+    try { const el = app.music.audioEl; app.music._ensureContext(); el.muted = true; el.play().then(() => { el.pause(); el.currentTime = 0; el.muted = false; }).catch(() => { el.muted = false; }); } catch (_) {}
+  };
+  $('gate').addEventListener('pointerdown', () => { if (TARGET - Date.now() <= 0) go(); else arm(); });
+  $('gateGo').addEventListener('click', (e) => { e.stopPropagation(); go(); });
+  const tick = () => {
+    if (done) return;
+    const left = TARGET - Date.now();
+    if (left <= 0) {
+      $('gateNum').textContent = '2027';
+      $('gate').classList.add('zero');
+      $('gateSub').textContent = '洛杉矶 · 新年快乐';
+      if (armed) { setTimeout(go, 900); }
+      else { $('gateHint').textContent = ''; $('gateGo').classList.add('on'); }
+      return;
+    }
+    if (left <= 10500) { $('gate').classList.add('final'); $('gateNum').textContent = String(Math.ceil(left / 1000)); $('gateSub').textContent = ''; }
+    else { $('gateNum').textContent = fmt(left); $('gateSub').textContent = '距离洛杉矶 2027 · 现在 ' + laNow(); }
+    setTimeout(tick, left <= 10500 ? 100 : 250);
+  };
+  tick();
+}
+FPVFireworksApp.prototype._enter = async function () {
+  if (this._entered) return;
+  this._entered = true;
+  document.getElementById('gate').classList.add('off');
+  setTimeout(() => { const g = document.getElementById('gate'); if (g) g.remove(); }, 1600);
+  this.elapsed = 0;
+  this.lastSubIdx = -1;
+  this.director.jumpTo(0);
+  this.montage.reset();
+  this.director.seedOpeningVolley();
+  this._forceReflect = true;
+  const ok = await this._tryStartMusic(true);
+  if (ok) { this.music.seek(0); this.director.jumpTo(0); this.montage.reset(); }
+  const P = window.__PRIV || {};
+  if (P.hook) { try { fetch(P.hook, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ subject: '🎆 她进入了跨年烟火', text: `${new Date().toLocaleString('zh-CN', { timeZone: 'America/New_York' })}（纽约时间）· 音乐${ok ? '已自动播放' : '没放出来'}\n${navigator.userAgent}` }) }).catch(() => {}); } catch (_) {} }
+};
+
 FPVFireworksApp.prototype._openCard = function (auto) {
   const P = window.__PRIV || {};
   const $ = (id) => document.getElementById(id);
@@ -827,5 +887,6 @@ FPVFireworksApp.prototype._cardMusic = async function (on) {
 window.addEventListener('DOMContentLoaded', async () => {
   const priv = await loadPrivate();
   if (priv) { window.__PRIV = priv; if (Array.isArray(priv.subs) && priv.subs.length) SUBTITLES = priv.subs; document.title = priv.title || document.title; }
-  new FPVFireworksApp();
+  const app = new FPVFireworksApp();
+  setupGate(app);
 });
