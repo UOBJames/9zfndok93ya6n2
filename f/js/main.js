@@ -861,6 +861,7 @@ FPVFireworksApp.prototype._cardMusic = async function (on) {
   if (on) {
     if (this._softOn) return;
     this._softOn = true;
+    if (m.setSfxOff) m.setSfxOff(true);
     if (m.musicGain && c) { m.musicGain.gain.cancelScheduledValues(c.currentTime); m.musicGain.gain.setTargetAtTime(0, c.currentTime, 0.6); }
     clearTimeout(this._bgmPauseT);
     this._bgmPauseT = setTimeout(() => { try { if (this._softOn) m.audioEl.pause(); } catch (_) {} }, 2400);
@@ -876,6 +877,7 @@ FPVFireworksApp.prototype._cardMusic = async function (on) {
     if (!this._softOn) return;
     this._softOn = false;
     clearTimeout(this._bgmPauseT);
+    if (m.setSfxOff) m.setSfxOff(false);
     if (this._soft && c) { const { src, g } = this._soft; this._soft = null; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.4); setTimeout(() => { try { src.stop(); } catch (_) {} }, 1800); }
     if (m.musicGain && c) { m.musicGain.gain.cancelScheduledValues(c.currentTime); m.musicGain.gain.setTargetAtTime(m.muted ? 0 : 0.94, c.currentTime + 0.8, 0.5); }
     if (m.audioEl.paused) {

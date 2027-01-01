@@ -86,7 +86,7 @@ export class MusicBeatEngine {
       this.musicGain.gain.setTargetAtTime(m ? 0 : 0.94, this.ctx.currentTime, 0.05);
     }
     if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime(m ? 0 : 0.56, this.ctx.currentTime, 0.05);
+      this.sfxGain.gain.setTargetAtTime((m || this.sfxOff) ? 0 : 0.56, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -104,8 +104,17 @@ export class MusicBeatEngine {
   }
 
   // Delicate rising firework rocket air-whoosh (subtle spatial ascent sound from the harbor waterline!)
+  // 贺卡环节关掉烟花音效（噼啪声），回到烟花再开
+  setSfxOff(off) {
+    this.sfxOff = !!off;
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.sfxGain.gain.setTargetAtTime((this.muted || this.sfxOff) ? 0 : 0.56, this.ctx.currentTime, off ? 0.35 : 0.8);
+    }
+  }
+
   playRocketLaunch(pan = 0, isHero = false) {
-    if (!this.ctx || !this.sfxGain || this.muted || !this.isPlaying) return;
+    if (!this.ctx || !this.sfxGain || this.muted || this.sfxOff || !this.isPlaying) return;
     const now = this.ctx.currentTime;
     if (!isHero && now - this._lastLaunchTime < 0.28) return;
     this._lastLaunchTime = now;
@@ -140,7 +149,7 @@ export class MusicBeatEngine {
 
   // Cinema 3-layer spatial firework explosion: Sub-Bass Harbor Thump + Gunpowder Air-Crack + Lingering Crackle Sizzle!
   playFireworkBoom(scale = 1.0, pan = 0, type = 'chrysanthemum') {
-    if (!this.ctx || !this.sfxGain || this.muted || !this.isPlaying) return;
+    if (!this.ctx || !this.sfxGain || this.muted || this.sfxOff || !this.isPlaying) return;
     const now = this.ctx.currentTime;
     const isMega = type === 'shakuCrackle' || scale >= 1.85;
     if (!isMega && now - this._lastBoomTime < 0.065) return;
