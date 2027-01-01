@@ -870,7 +870,8 @@ FPVFireworksApp.prototype._cardMusic = async function (on) {
       if (!this._softBuf) this._softBuf = await c.decodeAudioData(await (await fetch(P.files.song)).arrayBuffer());
       if (!this._softOn) return;
       const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.42, c.currentTime + 2.5);
-      const src = c.createBufferSource(); src.buffer = this._softBuf; src.loop = true; src.connect(g); g.connect(c.destination); src.start(c.currentTime + 1.2);
+      const src = c.createBufferSource(); src.buffer = this._softBuf; src.loop = false; src.connect(g); g.connect(c.destination); src.start(c.currentTime + 1.2);
+      src.onended = () => { if (this._soft && this._soft.src === src) this._soft = null; };
       this._soft = { src, g };
     } catch (e) { console.warn('soft music failed', e); }
   } else {
